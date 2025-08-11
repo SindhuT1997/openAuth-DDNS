@@ -9,6 +9,18 @@ declare namespace Cloudflare {
 }
 interface Env extends Cloudflare.Env {}
 
+
+// Add these type declarations for JSX
+declare namespace JSX {
+  interface IntrinsicElements {
+    [elemName: string]: any;
+  }
+}
+
+interface Env {
+  AUTH_STORAGE: KVNamespace;
+  AUTH_DB: D1Database;
+}
 // Begin runtime types
 /*! *****************************************************************************
 Copyright (c) Cloudflare. All rights reserved.

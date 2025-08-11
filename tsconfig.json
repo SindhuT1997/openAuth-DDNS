@@ -1,14 +1,15 @@
 {
   "compilerOptions": {
     "target": "esnext",
-    "lib": ["esnext"],
+    "lib": ["esnext", "dom"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "types": [
         "./worker-configuration.d.ts",
-        "./worker-configuration.d.ts",
         "node"
     ],
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
     "noEmit": true,
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true,

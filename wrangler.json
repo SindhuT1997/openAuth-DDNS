@@ -11,14 +11,14 @@
 	"kv_namespaces": [
 		{
 			"binding": "AUTH_STORAGE",
-			"id": "afec91ff3f7e4b0b9b9323fc6cf5ff85"
+			"id": "5b15712263ad427fa9abad6be0a41f83"
 		}
 	],
 	"d1_databases": [
 		{
 			"binding": "AUTH_DB",
-			"database_name": "openauth-template-auth-db",
-			"database_id": "d4dfb2e9-2fd3-4d04-9c83-57b4336a5958"
+			"database_name": "raji-tax",
+			"database_id": "f87f8d28-fb29-4a53-b617-eade645f82a9"
 		}
 	],
 	"observability": {

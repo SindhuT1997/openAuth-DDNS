@@ -1,0 +1,12 @@
+name = "raji-oauth"
+main = "src/index.ts"
+compatibility_date = "2024-08-01"
+
+[[kv_namespaces]]
+binding = "AUTH_STORAGE"
+id = "5b15712263ad427fa9abad6be0a41f83"
+
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "raji-tax"
+database_id = "f87f8d28-fb29-4a53-b617-eade645f82a9"
