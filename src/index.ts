@@ -4,10 +4,14 @@ import { PasswordProvider } from "@openauthjs/openauth/provider/password";
 import { PasswordUI } from "@openauthjs/openauth/ui/password";
 import { createSubjects } from "@openauthjs/openauth/subject";
 import { object, string } from "valibot";
-import { renderDashboard } from "./dashboard";
-// This value should be shared between the OpenAuth server Worker and other
-// client Workers that you connect to it, so the types and schema validation are
-// consistent.
+
+import type { Env } from "./types";
+import { handleDdns, handleStatic, handleOauthRedirect, handleOauthCallback, handleDashboard, handleGetUsers, handlePatchUsers, handleDeleteUsers, handleGetPasswordConfig, handlePostPasswordConfig, handlePostDdnsUsers, handleLogout, handleDdnsEntry, handleDeleteDdnsEntry, handleGetDdnsEntries, handlePutDdnsEntry, handleAddInterface, handleAddSite, handleGetInterfaces,handleGetSites} from "./api_handlers";
+import { getOrCreateUser, getUserRole } from "./utils/database";
+import { generateCsrfToken } from "./utils/auth";
+import { validatePassword } from "./utils/passwordValidation";
+import { sendBrevoEmail } from "./utils/helpers";
+
 const subjects = createSubjects({
   user: object({
     id: string(),
@@ -15,41 +19,73 @@ const subjects = createSubjects({
 });
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    // This top section is just for demo purposes. In a real setup another
-    // application would redirect the user to this Worker to be authenticated,
-    // and after signing in or registering the user would be redirected back to
-    // the application they came from. In our demo setup there is no other
-    // application, so this Worker needs to do the initial redirect and handle
-    // the callback redirect on completion.
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    if (url.pathname === "/") {
-      url.searchParams.set("redirect_uri", url.origin + "/callback");
-      console.log(`Redirecting  11 ${url}`);
-      url.searchParams.set("client_id", "your-client-id");
-      console.log(`Redirecting to OpenAuth UI at 22 ${url}`);
-      url.searchParams.set("response_type", "code");
-      console.log(`Redirecting to OpenAuth UI at 33 ${url}`);
-      url.pathname = "/authorize";
-      console.log(`Redirecting to OpenAuth UI at 44 ${url}`);
-      console.log(`OpenAuth UI at ${url.toString()}`);
-      return Response.redirect(url.toString());
-    } else if (url.pathname === "/callback") {
-      return Response.json({
-        message: "OAuth flow complete!",
-        params: Object.fromEntries(url.searchParams.entries()),
-      });
-    } else if (url.pathname === "/logout" && request.method === "POST") {
-      return new Response("Logged out", {
-        status: 302,
-        headers: {
-          "Set-Cookie": "openauth_session=deleted; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;",
-          "Location": "/",
-        },
-      });
+
+    // DDNS endpoint - handled separately as it's a machine-to-machine endpoint
+    if (url.pathname === "/ddns") {
+      return handleDdns(request, env);
     }
 
-    // The real OpenAuth server code starts here:
+    // // Serve static CSS
+    // if (url.pathname === "/static/dashboard.css") {
+    //   return handleStatic(request, env);
+    // }
+    
+    console.log("Incoming path:", url.pathname);
+    if (url.pathname.startsWith("/api/ddns-entries/") && request.method === "PUT") {
+            console.log("entered in put method")
+            const id = url.pathname.split("/").pop(); 
+            console.log(id)
+            return handlePutDdnsEntry(request, env, id);}
+    // --- DDNS Sites ---
+    if (url.pathname === "/api/ddns-sites" && request.method === "GET") {
+      return handleGetSites(request, env);
+    }
+    if (url.pathname === "/api/ddns-sites" && request.method === "POST") {
+      return handleAddSite(request, env);
+    }
+
+    // --- DDNS Interfaces ---
+    if (url.pathname === "/api/ddns-interfaces" && request.method === "GET") {
+      return handleGetInterfaces(request, env);
+    }
+    if (url.pathname === "/api/ddns-interfaces" && request.method === "POST") {
+      return handleAddInterface(request, env);
+    }
+    // Route other API and UI endpoints
+    switch (url.pathname) {
+      case "/":
+        return handleOauthRedirect(url);
+      case "/callback":
+        return handleOauthCallback(url);
+      case "/dashboard":
+        return handleDashboard(request, env);
+      case "/api/users":
+        if (request.method === "GET") return handleGetUsers(request, env);
+        if (request.method === "PATCH") return handlePatchUsers(request, env);
+        if (request.method === "DELETE") return handleDeleteUsers(request, env);
+        break;
+      case "/api/password-config":
+        if (request.method === "GET") return handleGetPasswordConfig(request, env);
+        if (request.method === "POST") return handlePostPasswordConfig(request, env);
+        break;
+      case "/api/ddns-users":
+          if (request.method === "POST") return handlePostDdnsUsers(request, env);
+          break;
+      case "/api/ddns-entries":
+          if (request.method === "GET") return handleGetDdnsEntries(request, env);
+          if (request.method === "DELETE") return handleDeleteDdnsEntry(request, env);
+          break;
+      case "/api/ddns-entry":
+          if (request.method === "GET") return handleDdnsEntry(request, env);
+          break;
+      case "/logout":
+        if (request.method === "POST") return handleLogout();
+        break;
+    }
+
+    // Default OAuth and login routes handled by OpenAuthJS
     return issuer({
       storage: CloudflareStorage({
         namespace: env.AUTH_STORAGE,
@@ -58,92 +94,59 @@ export default {
       providers: {
         password: PasswordProvider(
           PasswordUI({
-            validatePassword: (password: string) => {
-              // Minimum 8 characters, at least one letter, one number, and one special character
-              const regex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,}$/;
-              if (!regex.test(password)) {
-                return "Password must be at least 8 characters and include a letter, a number, and a special character.";
-              }
+            validatePassword: async (password: string) => {
+              return await validatePassword(password, env);
             },
-             sendCode: async (email, code) => {
-              // This is where you would email the verification code to the
-              // user, e.g. using Resend:
-              // https://resend.com/docs/send-with-cloudflare-workers
-              console.log(`Sending code ${code} to ${email}`);
+            sendCode: async (email, code) => {
+              console.log("your code is", code);
+              const apiKey = env.BREVO_API_KEY;
+              const fromEmail = "donotreply@kangeyalabs.com";
+
+              const subject = "Your Verification Code";
+              const htmlContent = `<p>Hello,</p><p>Your verification code is: <strong>${code}</strong></p>`;
+              const textContent = `Your verification code is: ${code}`;
+
+              try {
+                const result = await sendBrevoEmail(apiKey, fromEmail, email, subject, htmlContent, textContent);
+                console.log("Brevo send result:", result);
+              } catch (err) {
+                console.error("Failed to send email:", err);
+                throw err;
+              }
             },
             copy: {
               input_code: "Code (check Worker logs)",
             },
-            
           }),
         ),
       },
       theme: {
         title: "RajiTax",
-        primary: "#c06cb2ff",
+        background: "#1a1a2e",
+        primary: "#8648ccff",
         favicon: "https://workers.cloudflare.com//favicon.ico",
         logo: {
           dark: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrZDZc0Zy-4uOGXd5dhkDOxmzpAYhopD7NzcnhbZBXSeCAdXStEthQc_taB7UBH-uLmB8&usqp=CAU",
-          light:
-            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrZDZc0Zy-4uOGXd5dhkDOxmzpAYhopD7NzcnhbZBXSeCAdXStEthQc_taB7UBH-uLmB8&usqp=CAU",
+          light: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrZDZc0Zy-4uOGXd5dhkDOxmzpAYhopD7NzcnhbZBXSeCAdXStEthQc_taB7UBH-uLmB8&usqp=CAU",
         },
       },
       success: async (ctx, value) => {
         const userId = await getOrCreateUser(env, value.email);
-        return renderDashboard(value.email);
+        const userRole = await getUserRole(env, userId);
+
+        const csrfToken = generateCsrfToken();
+        await env.AUTH_STORAGE.put(`csrf:${userId}`, csrfToken, { expirationTtl: 3600 });
+
+        const sessionCookie = `APP_SESSION=${encodeURIComponent(userId)}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+        const csrfCookie = `XSRF-TOKEN=${csrfToken}; Path=/; Secure; SameSite=Lax`;
+
+        const headers = new Headers();
+        headers.append("Set-Cookie", sessionCookie);
+        headers.append("Set-Cookie", csrfCookie);
+        headers.append("Location", "/dashboard");
+
+        return new Response(null, { status: 302, headers });
       },
     }).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
-
-async function getOrCreateUser(env: Env, email: string): Promise<string> {
-  const result = await env.AUTH_DB.prepare(
-    `
-		INSERT INTO user (email)
-		VALUES (?)
-		ON CONFLICT (email) DO UPDATE SET email = email
-		RETURNING id;
-		`,
-  )
-    .bind(email)
-    .first<{ id: string }>();
-  if (!result) {
-    throw new Error(`Unable to process user: ${email}`);
-  }
-  console.log(`Found or created user ${result.id} with email ${email}`);
-  return result.id;
-}
-// worker/index.ts
-// import { issuer } from '@openauthjs/openauth'
-// import { CloudflareStorage } from '@openauthjs/openauth/storage/cloudflare'
-// import { PasswordProvider } from '@openauthjs/openauth/provider/password'
-// import { LoginPage } from './ui/login/LoginPage'
-// import { SignupPage } from './ui/signup/SignupPage'
-// // import { subjects, callbacks } from './auth-config'
-
-// const authApp = issuer({
-//   storage: CloudflareStorage({ namespace: env.AUTH_STORAGE }),
-//   subjects,
-//   providers: {
-//     password: PasswordProvider(
-//       { loginPath: '/authorize/password', signupPath: '/authorize/password' },
-//       callbacks
-//     ),
-//   },
-// })
-
-// export default {
-//   async fetch(request: Request, env: any, ctx: any) {
-//     const url = new URL(request.url)
-
-//     if (request.method === 'GET' && url.pathname === '/login') {
-//       return LoginPage()
-//     }
-//     if (request.method === 'GET' && url.pathname === '/signup') {
-//       return SignupPage()
-//     }
-
-//     // Delegate everything else to the Hono app:
-//     return authApp.fetch(request, env, ctx)
-//   }
-// }

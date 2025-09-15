@@ -1,5 +1,10 @@
-export function renderDashboard(email: string): Response {
-  const username = email.split("@")[0];
+import { escapeHtml } from "./utils/helpers";
+
+export function renderDashboard(email: string, role: string, csrfToken: string): Response {
+  const safeEmail = escapeHtml(email);
+  const safeRole = escapeHtml(role);
+  const username = safeEmail.split("@")[0];
+
   return new Response(`
     <!DOCTYPE html>
     <html lang="en">
@@ -7,163 +12,62 @@ export function renderDashboard(email: string): Response {
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Dashboard</title>
-        <style>
-          body {
-            background-color: #f9fafb;
-            min-height: 100vh;
-            font-family: Arial, sans-serif;
-            margin: 0;
-            display: flex;
-          }
-
-          .sidebar {
-            width: 16rem;
-            background: linear-gradient(to bottom, #1e40af, #1e3a8a);
-            color: white;
-            display: flex;
-            flex-direction: column;
-            padding: 2rem 1rem;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
-          }
-
-          .sidebar h2 {
-            font-size: 1.75rem;
-            font-weight: 800;
-            margin-bottom: 2.5rem;
-            letter-spacing: 1px;
-          }
-
-          .nav-btn {
-            padding: 0.5rem 1rem;
-            text-align: left;
-            border-radius: 0.5rem;
-            background: none;
-            border: none;
-            color: white;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: background 0.2s ease-in-out;
-          }
-
-          .nav-btn:hover,
-          .nav-btn.active {
-            background-color: #1d4ed8;
-          }
-
-          .logout-btn {
-            width: 100%;
-            padding: 0.5rem 1rem;
-            background: white;
-            color: #1e3a8a;
-            font-weight: bold;
-            border: none;
-            border-radius: 0.5rem;
-            cursor: pointer;
-            transition: background 0.2s ease-in-out;
-          }
-
-          .logout-btn:hover {
-            background: #e0e7ff;
-          }
-
-          .sidebar form {
-            margin-top: auto;
-            padding-top: 2rem;
-            border-top: 1px solid #1d4ed8;
-          }
-
-          main {
-            flex: 1;
-            padding: 2.5rem;
-            background-color: #f3f4f6;
-          }
-
-          h1 {
-            font-size: 2.25rem;
-            font-weight: bold;
-            color: #1f2937;
-            margin-bottom: 1rem;
-          }
-
-          p {
-            color: #4b5563;
-          }
-
-          .card-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1.5rem;
-            margin-top: 1.5rem;
-          }
-
-          .card {
-            background: white;
-            border-radius: 0.75rem;
-            padding: 1.5rem;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-            transition: box-shadow 0.2s ease-in-out;
-          }
-
-          .card:hover {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-          }
-
-          .card h3 {
-            font-size: 1.125rem;
-            font-weight: 600;
-            color: #374151;
-          }
-
-          .card p {
-            margin-top: 0.5rem;
-            color: #6b7280;
-          }
-
-          .form-group {
-            background: white;
-            border-radius: 0.75rem;
-            padding: 1.5rem;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-          }
-
-          .form-group label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-            color: #374151;
-          }
-
-          .form-group input {
-            width: 100%;
-            padding: 0.5rem 1rem;
-            border: 1px solid #d1d5db;
-            border-radius: 0.5rem;
-            font-size: 1rem;
-          }
-
-          .form-group input:focus {
-            outline: none;
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
-          }
-        </style>
+        <link rel="stylesheet" href="/dashboard.css">
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
       </head>
       <body>
         <div class="sidebar">
           <h2>My Panel</h2>
           <nav>
-            <button id="dashboardBtn" class="nav-btn">📊 Dashboard</button>
-            <button id="configureBtn" class="nav-btn">⚙️ Configure</button>
+            <button id="dashboardBtn" class="nav-btn active">
+              <span class="icon"><i class="material-icons">dashboard</i></span>Dashboard
+            </button>
+            ${safeRole === "admin" || safeRole === "super_user" ? `
+             <details class="nav-details">
+              <summary class="nav-btn">
+                <span class="label">
+                  <span class="icon"><i class="material-icons">settings</i></span> Configuration
+                </span>
+              </summary>
+              <div class="nested-menu">
+                <button id="globalAppBtn" class="nav-btn nested-btn">
+                  <span class="icon"><i class="material-icons">lock</i></span> Global Settings
+                </button>
+                <details class="nav-details">
+                  <summary class="nav-btn has-children">
+                    <span class="label">
+                      <span class="icon"><i class="material-icons">tune</i></span> Application Settings
+                    </span>
+                  </summary>
+                  <div class="nested-menu">
+                    <button id="ddnsServiceBtn" class="nav-btn nested-btn">
+                      <span class="icon"><i class="material-icons">cloud_upload</i></span> DDNS Service
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </details>
+            ` : ""}
+            ${safeRole === "admin" || safeRole === "super_user" ? `
+            <button id="usersBtn" class="nav-btn">
+              <span class="icon"><i class="fas fa-users"></i></span> Users
+            </button>
+            ` : ""}
           </nav>
-          <form action="/logout" method="POST">
-            <button type="submit" class="logout-btn">🚪 Logout</button>
+          <form id="logoutForm" action="/logout" method="POST">
+            <input type="hidden" name="csrfToken" value="${csrfToken}" />
+            <button type="submit" class="logout-btn">
+              <span class="icon"><i class="material-icons">logout</i></span> Logout
+            </button>
           </form>
         </div>
 
         <main>
-          <div id="dashboardView">
-            <h1>Hello, ${username} 👋</h1>
-            <p>Welcome to your dashboard. Here’s what’s happening today.</p>
+          <div id="dashboardView" class="view active">
+            <h1>Hello, ${username} </h1>
+            <p>Welcome to your dashboard. Here's what's happening today.</p>
             <div class="card-grid">
               <div class="card">
                 <h3>Stats</h3>
@@ -180,40 +84,199 @@ export function renderDashboard(email: string): Response {
             </div>
           </div>
 
-          <div id="configureView" style="display:none;">
-            <h1>⚙️ Configure</h1>
-            <p>This is the configure page where you can change your settings.</p>
-            <div class="form-group">
-              <label>Example Setting</label>
-              <input type="text" placeholder="Enter value" />
+          ${safeRole === "admin" || safeRole === "super_user" ? `
+          <div id="globalAppView" class="view">
             </div>
+
+          <div id="generalAppView" class="view">
+            <h1>Application Settings</h1>
+            <p>Manage general system settings.</p>
+            
           </div>
+          ` : ''}
+          ${safeRole === "admin" || safeRole === "super_user" ? `
+          <div id="ddnsServiceView" class="view ddns-view">
+              <div class="view-header">
+                  <h1>Dynamic DNS</h1>
+                  <button id="createDdnsBtn" class="primary-btn">
+                      <i class="material-icons">add</i> Create New DDNS Entry
+                  </button>
+              </div>
+              <div id="ddnsTableContainer" class="table-container">
+                  <table>
+                      <thead>
+                          <tr>
+                              <th>Site</th>
+                              <th>Interface</th>
+                              <th>Username</th>
+                              <th>Domain Name</th>
+                              <th>Update Interval</th>
+                              <th>Enabled</th>
+                              <th>Action</th>
+                          </tr>
+                      </thead>
+                      <tbody id="ddnsTableBody">
+                          <tr>
+                              <td colspan="7" style="text-align: center; padding: 2rem;">
+                                  <div class="loading"></div>
+                                  Loading DDNS users...
+                              </td>
+                          </tr>
+                      </tbody>
+                  </table>
+              </div>
+          </div>
+          ` : ''}
+          ${safeRole === "admin" || safeRole === "super_user" ? `
+        <div id="ddnsFormModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <span class="close-btn">&times;</span>
+                <h2 id="ddnsFormTitle">Create New DDNS Entry</h2>
+                <form id="ddnsUserForm" class="ddns-form">
+                <input type="hidden" id="ddns-entry-id" name="id" />
+                    <input type="hidden" name="csrfToken" value="${csrfToken}" />
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="ddns-site">Site</label>
+                            <div class="custom-select">
+                              <input id="ddns-site" name="site" placeholder="Type or select site" autocomplete="off" />
+                              <ul id="site-options" class="options-list hidden"></ul>
+                            </div>
+                          </div>
+                        <div class="form-field">
+                          <label for="ddns-interface">Interface</label>
+                          <div class="custom-select">
+                            <input id="ddns-interface" name="interface" placeholder="Type or select interface" autocomplete="off" />
+                            <ul id="interface-options" class="options-list hidden"></ul>
+                          </div>
+                        </div>
+                        <div class="form-field">
+                            <label for="ddns-username">Username</label>
+                            <input type="text" id="ddns-username" name="username" placeholder="Enter username" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="ddns-password">Password</label>
+                            <input type="password" id="ddns-password" name="password" placeholder="Enter password" required />
+                        </div>
+                        <div class="form-field full-width">
+                            <label for="ddns-domain">Domain</label>
+                            <input type="text" id="ddns-domain" name="domain" placeholder="e.g., example.com" required />
+                        </div>
+                        <div class="form-field full-width">
+                            <label for="ddns-cf-token">CF Token</label>
+                            <input type="text" id="ddns-cf-token" name="cf_token" placeholder="Enter Cloudflare API Token" />
+                        </div>
+                        <div class="form-field">
+                            <label for="ddns-cf-zone-id">CF Zone ID</label>
+                            <input type="text" id="ddns-cf-zone-id" name="cf_zone_id" placeholder="Enter Cloudflare Zone ID" />
+                        </div>
+                        <div class="form-field">
+                            <label for="ddns-update-interval">Update Interval</label>
+                            <input type="number" id="ddns-update-interval" name="update_interval" min="1" value="15" placeholder="minutes" required />
+                        </div>
+                        <div class="form-field checkbox-field">
+                            <label for="ddns-enabled">Enabled</label>
+                            <input type="checkbox" id="ddns-enabled" name="enabled" checked />
+                        </div>
+                    </div>
+                    <div class="button-container">
+                        <button type="submit" class="save-btn">Save DDNS Entry</button>
+                        <button type="button" class="cancel-btn">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        ` : ''}
+
+          ${safeRole === "admin" || safeRole === "super_user" ? `
+          <div id="userFormModal" class="modal" style="display: none;">
+              <div class="modal-content">
+                  <span class="close-btn">&times;</span>
+                  <h2 id="userFormTitle">Edit User</h2>
+                  <form id="userForm" class="user-form">
+                      <input type="hidden" id="user-email" name="email" />
+                      <input type="hidden" name="csrfToken" value="${csrfToken}" />
+                      <div class="form-grid">
+                          <div class="form-field full-width">
+                              <label for="user-email-display">Email</label>
+                              <input type="text" id="user-email-display" disabled class="disabled-field" />
+                          </div>
+                          
+                          <div class="form-field full-width">
+                              <label for="user-role">Role</label>
+                              <select id="user-role" name="role" required>
+                                  <option value="restricted_user">Restricted User</option>
+                                  <option value="rwuser">Read-Write User</option>
+                                  <option value="rouser">Read-Only User</option>
+                                  <option value="admin">Admin</option>
+                              </select>
+                          </div>
+                          
+                          <div class="form-field checkbox-field">
+                              <label for="user-enabled">Enabled</label>
+                              <input type="checkbox" id="user-enabled" name="enabled" checked />
+                          </div>
+                      </div>
+                      <div class="button-container">
+                      <button type="submit" class="save-btn">Save User</button>
+                      <button type="button" class="cancel-btn">Cancel</button>
+                      <button type="button" class="btn btn-danger" id="deleteUserBtn">Delete User</button>
+                      </div>
+                  </form>
+              </div>
+          </div>
+                <div id="confirmationModal" class="modal confirmation-modal">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                        <span class="close-btn">&times;</span>
+                            <h2>Confirm Deletion</h2>
+                        </div>
+                        <div class="modal-body">
+                            <p class="confirmation-message" id="confirmationMessage">Are you sure you want to delete this user?</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn cancel-btn">Cancel</button>
+                            <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Yes, Delete</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+          <div id="usersView" class="view">
+              <div class="view-header">
+                  <h1>User Management</h1>
+                  <p>Manage user roles and permissions.</p>
+              </div>
+              
+              <div class="table-container">
+                  <table>
+                      <thead>
+                          <tr>
+                              <th>Email</th>
+                              <th>Role</th>
+                              <th>Status</th>
+                              <th>Actions</th>
+                          </tr>
+                      </thead>
+                      <tbody id="usersTableBody">
+                          <tr><td colspan="4" style="text-align: center; padding: 2rem;">Click the Users button to load users</td></tr>
+                      </tbody>
+                  </table>
+              </div>
+          </div>
+          ` : ''}
         </main>
-
+        <script src="dashboard.js"></script>
+      
         <script>
-          const dashboardBtn = document.getElementById('dashboardBtn');
-          const configureBtn = document.getElementById('configureBtn');
-          const dashboardView = document.getElementById('dashboardView');
-          const configureView = document.getElementById('configureView');
-
-          function setActive(btn) {
-            [dashboardBtn, configureBtn].forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-          }
-
-          dashboardBtn.addEventListener('click', () => {
-            dashboardView.style.display = '';
-            configureView.style.display = 'none';
-            setActive(dashboardBtn);
-          });
-
-          configureBtn.addEventListener('click', () => {
-            dashboardView.style.display = 'none';
-            configureView.style.display = '';
-            setActive(configureBtn);
-          });
-
-          setActive(dashboardBtn);
+  // Initialize the application after all scripts are loaded
+  document.addEventListener('DOMContentLoaded', function() {
+    initializeApp();
+  });
+</script>
+        <script>
+          window.CSRF_TOKEN = "${csrfToken}";
+          window.CURRENT_USER_ROLE = "${safeRole}";
+          window.CURRENT_USER_EMAIL = "${safeEmail}";
         </script>
       </body>
     </html>
