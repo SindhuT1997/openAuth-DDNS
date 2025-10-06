@@ -7,6 +7,7 @@ import { requireAuth, generateCsrfToken } from "./utils/auth";
 import { getPasswordConfig, savePasswordConfig } from "./utils/passwordValidation";
 import { hashPassword } from "./utils/hashpassword";
 import { renderDashboard } from "./dashboard";
+import { v4 as uuidv4 } from 'uuid';
 /**
  * Handles DDNS update requests.
  */
@@ -41,6 +42,8 @@ export async function handleOauthRedirect(url: URL): Promise<Response> {
   url.searchParams.set("client_id", "your-client-id");
   url.searchParams.set("response_type", "code");
   url.pathname = "/authorize";
+  console.log("url path detect 1:",url.pathname);
+  console.log("url detect 1:",url.toString());
   return Response.redirect(url.toString());
 }
 
@@ -97,8 +100,8 @@ export async function handlePatchUsers(request: Request, env: Env): Promise<Resp
     const authResult = await requireAuth(env, request, ["admin", "super_user"]);
     if (authResult instanceof Response) return authResult;
 
-    try {
-        const { email, role, enabled } = await request.json();
+  try {
+    const { email, role, enabled } = await request.json() as { email: string; role?: string; enabled?: boolean };
         const validRoles = ["restricted_user", "admin", "super_user", "rwuser", "rouser"];
         
         if (role && !validRoles.includes(role)) {
@@ -136,8 +139,8 @@ export async function handleDeleteUsers(request: Request, env: Env): Promise<Res
     const authResult = await requireAuth(env, request, ["admin", "super_user"]);
     if (authResult instanceof Response) return authResult;
 
-    try {
-        const { email } = await request.json();
+  try {
+    const { email } = await request.json() as { email: string };
         
         // Prevent users from deleting themselves
         const authHeader = request.headers.get('Authorization');
@@ -180,7 +183,7 @@ export async function handlePostPasswordConfig(request: Request, env: Env): Prom
   if (authResult instanceof Response) return authResult;
 
   try {
-    const config = await request.json();
+    const config = await request.json() as Partial<import("./utils/passwordValidation").PasswordConfig>;
     const user = await env.AUTH_DB.prepare(
       `SELECT email FROM user WHERE id = ?`
     ).bind(authResult.userId).first<{ email: string }>();
@@ -258,8 +261,8 @@ export async function handleDdnsEntry(request: Request, env: Env): Promise<Respo
       "SELECT * FROM ddns_users WHERE username = ?"
     ).bind(username).all();
 
-    const user = results[0];
-    if (!user || !(await verifyPassword(password, user.password))) {
+  const user = results[0];
+  if (!user || !(await verifyPassword(password as string, user.password))) {
       return new Response("Invalid username or password", { status: 401 });
     }
 
@@ -299,12 +302,12 @@ export async function handleDdnsEntry(request: Request, env: Env): Promise<Respo
 }
 
 // NOTE: This function allows an admin to delete a DDNS entry by ID.
-export async function handleDeleteDdnsEntry(request: Request, env: Env): Promise<Response> {
+export async function handleDeleteDdnsEntry(request: Request, env: Env,id: string): Promise<Response> {
   const authResult = await requireAuth(env, request, ["admin", "super_user"]);
   if (authResult instanceof Response) return authResult;
 
   try {
-    const { id } = await request.json();
+    // const { id } = await request.json() as { id: string };
     if (!id) {
       return new Response("Missing required field 'id'", { status: 400 });
     }
@@ -341,9 +344,19 @@ export async function handlePutDdnsEntry(
       interface: iface,
       cf_token,
       cf_zone_id,
-      updateInterval, // New field
-      enabled // New field
-    } = await request.json();
+      updateInterval,
+      enabled
+    } = await request.json() as {
+      username?: string;
+      password?: string;
+      domain?: string;
+      site?: string;
+      interface?: string;
+      cf_token?: string;
+      cf_zone_id?: string;
+      updateInterval?: number;
+      enabled?: boolean;
+    };
     const updates: string[] = [];
     const values: (string | number)[] = [];
 
@@ -394,7 +407,17 @@ export async function handlePostDdnsUsers(request: Request, env: Env): Promise<R
   if (authResult instanceof Response) return authResult;
   console.log("Authenticated user:", authResult.userId, "Role:", authResult.userRole);
   try {
-    const { username, password, domain, site, interface: iface, cf_token, cf_zone_id, update_interval, enabled } = await request.json();
+    const { username, password, domain, site, interface: iface, cf_token, cf_zone_id, update_interval, enabled } = await request.json() as {
+      username: string;
+      password: string;
+      domain: string;
+      site: string;
+      interface: string;
+      cf_token: string;
+      cf_zone_id: string;
+      update_interval: number;
+      enabled: boolean;
+    };
     console.log("Request body:", { username, domain, site, iface, cf_token, cf_zone_id, update_interval, enabled });
     if (!username || !password || !domain || !site || !iface || !cf_token || !cf_zone_id || update_interval === undefined || enabled === undefined) {
       return new Response("Missing required fields", { status: 400 });
@@ -439,7 +462,7 @@ export async function handleGetSites(request: Request, env: any): Promise<Respon
 // POST new site
 export async function handleAddSite(request: Request, env: any): Promise<Response> {
   try {
-    const body = await request.json();
+    const body = await request.json() as { site?: string };
     const site = body.site?.trim();
     if (!site) return new Response("Site name required", { status: 400 });
 
@@ -473,7 +496,7 @@ export async function handleGetInterfaces(request: Request, env: any): Promise<R
 // POST new interface
 export async function handleAddInterface(request: Request, env: any): Promise<Response> {
   try {
-    const body = await request.json();
+    const body = await request.json() as { interface?: string };
     const iface = body.interface?.trim();
     if (!iface) return new Response("Interface name required", { status: 400 });
 
@@ -489,4 +512,131 @@ export async function handleAddInterface(request: Request, env: any): Promise<Re
     console.error("Error adding interface:", err);
     return new Response("Failed to add interface", { status: 500 });
   }
+}
+// Helper function for domain validation
+function isValidDomain(domain: string): boolean {
+  const domainRegex = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z]{2,})+$/;
+  return domainRegex.test(domain);
+}
+
+/**
+ * Handles GET request to fetch all domains.
+ */
+export async function handleGetDomains(request: Request, env: Env): Promise<Response> {
+  const authResult = await requireAuth(env, request, ["admin", "super_user"]);
+  if (authResult instanceof Response) return authResult;
+
+  try {
+    const { results } = await env.AUTH_DB.prepare(
+      `SELECT id, domain, enabled, created_at FROM domains ORDER BY domain`
+    ).all<{ id: string; domain: string; enabled: number; created_at: string }>();
+
+    // D1 returns enabled as 1 or 0, so convert to boolean for the frontend
+    const domains = results.map(d => ({
+      ...d,
+      enabled: d.enabled === 1
+    }));
+    return Response.json(domains);
+  } catch (error) {
+    console.error("Error fetching domains:", error);
+    return new Response("Failed to fetch domains", { status: 500 });
+  }
+}
+
+/**
+ * Handles POST request to create a new domain.
+ */
+export async function handlePostDomain(request: Request, env: Env): Promise<Response> {
+  const authResult = await requireAuth(env, request, ["admin", "super_user"]);
+  if (authResult instanceof Response) return authResult;
+
+  try {
+    const { domain } = await request.json() as { domain: string };
+
+    if (!domain || !isValidDomain(domain)) {
+      return new Response("Invalid domain name", { status: 400 });
+    }
+
+    // Check for existing domain to prevent duplicates
+    const existing = await env.AUTH_DB.prepare(
+      `SELECT id FROM domains WHERE domain = ?`
+    ).bind(domain).first();
+
+    if (existing) {
+      return new Response("Domain already exists", { status: 409 });
+    }
+
+    const newId = uuidv4();
+    await env.AUTH_DB.prepare(
+      `INSERT INTO domains (id, domain, enabled, created_at) VALUES (?, ?, ?, ?)`
+    ).bind(newId, domain, 1, new Date().toISOString()).run();
+
+    return new Response("Domain added successfully", { status: 201 });
+  } catch (error) {
+    console.error("Error adding domain:", error);
+    return new Response("Failed to add domain", { status: 500 });
+  }
+}
+
+/**
+ * Handles PATCH request to update a domain's status.
+ */
+export async function handlePatchDomain(request: Request, env: Env, id: string): Promise<Response> {
+  const authResult = await requireAuth(env, request, ["admin", "super_user"]);
+  if (authResult instanceof Response) return authResult;
+
+  try {
+    const { enabled } = await request.json() as { enabled: boolean };
+
+    if (typeof enabled !== 'boolean') {
+      return new Response("Invalid status provided", { status: 400 });
+    }
+
+    const { success } = await env.AUTH_DB.prepare(
+      `UPDATE domains SET enabled = ? WHERE id = ?`
+    ).bind(enabled ? 1 : 0, id).run();
+
+    if (!success) {
+      return new Response("Domain not found", { status: 404 });
+    }
+
+    return new Response("Domain updated successfully", { status: 200 });
+  } catch (error) {
+    console.error("Error updating domain:", error);
+    return new Response("Failed to update domain", { status: 500 });
+  }
+}
+
+/**
+ * Handles DELETE request to delete a domain.
+ */
+export async function handleDeleteDomain(request: Request, env: Env, id: string): Promise<Response> {
+  const authResult = await requireAuth(env, request, ["admin", "super_user"]);
+  if (authResult instanceof Response) return authResult;
+
+  try {
+    const { success } = await env.AUTH_DB.prepare(
+      `DELETE FROM domains WHERE id = ?`
+    ).bind(id).run();
+
+    if (!success) {
+      return new Response("Domain not found", { status: 404 });
+    }
+
+    return new Response("Domain deleted successfully", { status: 200 });
+  } catch (error) {
+    console.error("Error deleting domain:", error);
+    return new Response("Failed to delete domain", { status: 500 });
+  }
+}
+
+export async function isAllowedDomain(env: Env, email: string): Promise<boolean> {
+  const domainPart = email.split("@")[1]; // ex: gmail.com
+  if (!domainPart) return false;
+
+  const row = await env.AUTH_DB.prepare(
+    `SELECT id FROM domains WHERE domain = ? AND enabled = 1`
+  ).bind(`@${domainPart}`).first();
+  console.log("Domain check for", domainPart, "found:", row);
+  return !!row;
 }

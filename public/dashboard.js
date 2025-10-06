@@ -1,4 +1,9 @@
 // Client-side HTML escaping for security
+import { showToast } from './toaster.js';
+
+// Example usage
+// showToast("DDNS entry saved successfully!");
+// showToast("Error while saving entry.");
 function escapeHtml(unsafe) {
   return unsafe
     .replace(/&/g, "&amp;")
@@ -14,11 +19,13 @@ const elements = {
   globalAppBtn: document.getElementById('globalAppBtn'),
   ddnsServiceBtn: document.getElementById('ddnsServiceBtn'),
   usersBtn: document.getElementById('usersBtn'),
+  domainSettingsBtn: document.getElementById('domainSettingsBtn'),
   dashboardView: document.getElementById('dashboardView'),
   globalAppView: document.getElementById('globalAppView'),
   generalAppView: document.getElementById('generalAppView'),
   ddnsServiceView: document.getElementById('ddnsServiceView'),
   usersView: document.getElementById('usersView'),
+  domainSettingsView: document.getElementById('domainSettingsView'),
   savePasswordConfigBtn: null,
   resetPasswordConfigBtn: null,
   generatePasswordBtn: null,
@@ -30,13 +37,15 @@ const elements = {
 
 // Store initial password config state
 let initialPasswordConfig = null;
-
+// Global variable to track the current user email for modals
+let currentUserEmail = '';
 // View and Button mapping
 const viewMap = {
   dashboard: { btn: elements.dashboardBtn, view: elements.dashboardView },
   globalApp: { btn: elements.globalAppBtn, view: elements.globalAppView, action: loadPasswordConfig },
   ddnsService: { btn: elements.ddnsServiceBtn, view: elements.ddnsServiceView, action: loadDdnsEntries },
-  users: { btn: elements.usersBtn, view: elements.usersView, action: loadUsers }
+  users: { btn: elements.usersBtn, view: elements.usersView, action: loadUsers },
+  domainSettings: { btn: elements.domainSettingsBtn, view: elements.domainSettingsView, action: loadDomains }
 };
 
 // State management for loading/saving states
@@ -77,6 +86,78 @@ function showView(viewName) {
 }
 
 // --- DDNS Modal Functions ---
+function initDdnsDeleteModal() {
+  const deleteModal = document.getElementById('deleteDDNSModal');
+  const cancelBtn = deleteModal.querySelector('.cancel-btn');
+  const closeBtn = deleteModal.querySelector('.close-btn');
+  const confirmBtn = document.getElementById('confirmDeleteDDNSBtn');
+
+  // Handle modal closing
+  function hideModal() {
+    deleteModal.style.display = 'none';
+    confirmBtn.removeAttribute('data-entry-id'); // Clear the entry ID on close
+  }
+
+  cancelBtn.addEventListener('click', hideModal);
+  closeBtn.addEventListener('click', hideModal);
+
+  // Close when clicking outside the modal content
+  deleteModal.addEventListener('click', (event) => {
+    if (event.target === deleteModal) {
+      hideModal();
+    }
+  });
+
+  // Handle the confirmation click
+  confirmBtn.addEventListener('click', async () => {
+    const entryId = confirmBtn.dataset.entryId;
+    if (entryId) {
+      await deleteDdnsEntry(entryId);
+      hideModal(); // Hide modal after deletion attempt
+    }
+  });
+}
+
+function showddnsDeleteModal(entryId) {
+  const deleteModal = document.getElementById('deleteDDNSModal');
+  const ddnsToDeleteSpan = document.getElementById('ddnsToDelete');
+  const confirmBtn = document.getElementById('confirmDeleteDDNSBtn');
+
+  if (!deleteModal || !ddnsToDeleteSpan || !confirmBtn) {
+    return;
+  }
+
+  // Set the data-entry-id on the confirm button
+  confirmBtn.dataset.entryId = entryId;
+
+  // You may want to fetch and display the domain name instead of the ID
+  // For now, we'll just show the ID
+  ddnsToDeleteSpan.textContent = `${entryId}`;
+
+  deleteModal.style.display = 'block';
+}
+
+async function deleteDdnsEntry(entryId) {
+  try {
+    const response = await fetch(`/api/ddns-entries/${entryId}`, {
+      method: 'DELETE',
+      headers: {
+        'X-CSRF-Token': CSRF_TOKEN
+      }
+    });
+
+    if (response.ok) {
+      showToast('DDNS entry deleted successfully!', 'success');
+      loadDdnsEntries(); // Refresh the table
+    } else {
+      const error = await response.text();
+      showToast(error || 'Failed to delete DDNS entry.', 'error');
+    }
+  } catch (error) {
+    showToast('An error occurred. Please try again.', 'error');
+    console.error('Error deleting DDNS entry:', error);
+  }
+}
 function initDdnsModal() {
   const ddnsFormModal = document.getElementById('ddnsFormModal');
   const ddnsForm = document.getElementById('ddnsUserForm');
@@ -278,15 +359,15 @@ async function handleDdnsFormSubmit(e) {
     });
 
     if (response.ok) {
-      showMessage('DDNS entry saved successfully!', 'success');
+      showToast('DDNS entry saved successfully!', 'success');
       hideDdnsModal();
       loadDdnsEntries(); // Refresh the table
     } else {
       const error = await response.text();
-      showMessage(error || 'Failed to save DDNS entry.', 'error');
+      showToast(error || 'Failed to save DDNS entry.', 'error');
     }
   } catch (error) {
-    showMessage('An error occurred. Please try again.', 'error');
+    showToast('An error occurred. Please try again.', 'error');
     console.error('Error saving DDNS entry:', error);
   } finally {
     submitBtn.disabled = false;
@@ -407,16 +488,17 @@ async function toggleDdnsEntry(entryId, isEnabled) {
     });
 
     if (response.ok) {
-      showMessage(`DDNS entry ${isEnabled ? 'enabled' : 'disabled'} successfully!`, 'success');
+      // showToast({ message: "Saved successfully!", type: "success" });
+      showToast(`DDNS entry ${isEnabled ? 'enabled' : 'disabled'} successfully!`, "success");
     } else {
       const error = await response.text();
-      showMessage(error || 'Failed to update entry status.', 'error');// Revert the toggle state on failure
+      showToast(error || 'Failed to update entry status.', 'error');// Revert the toggle state on failure
       const toggle = document.querySelector(`.ddns-toggle[data-entry-id="${entryId}"]`); if (toggle) {
         toggle.checked = !isEnabled;
       }
     }
   } catch (error) {
-    showMessage('An error occurred while updating the status.', 'error');
+    showToast('An error occurred while updating the status.', 'error');
     console.error('Error updating DDNS status:', error);
   }
 }
@@ -433,9 +515,7 @@ function attachDdnsTableListeners() {
   document.querySelectorAll('.delete-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const entryId = btn.dataset.entryId;
-      if (confirm('Are you sure you want to delete this DDNS entry?')) {
-        await deleteDdnsEntry(entryId);
-      }
+      showddnsDeleteModal(entryId);
     });
   });
   // Add event listeners for the new toggle switches
@@ -727,7 +807,7 @@ async function savePasswordConfig() {
       throw new Error('Failed to save configuration.');
     }
   } catch (error) {
-    showMessage(error.message || 'Error saving configuration. Please try again.', 'error');
+    showToast(error.message || 'Error saving configuration. Please try again.', 'error');
     console.error('Error saving password configuration:', error);
   } finally {
     isSaving = false;
@@ -896,15 +976,15 @@ async function handleUserFormSubmit(e) {
     });
 
     if (response.ok) {
-      showMessage('User updated successfully!', 'success');
+      showToast('User updated successfully!', 'success');
       hideUserModal();
       loadUsers(); // Refresh the table
     } else {
       const error = await response.text();
-      showMessage(error || 'Failed to update user.', 'error');
+      showToast(error || 'Failed to update user.', 'error');
     }
   } catch (error) {
-    showMessage('An error occurred. Please try again.', 'error');
+    showToast('An error occurred. Please try again.', 'error');
     console.error('Error updating user:', error);
   } finally {
     submitBtn.disabled = false;
@@ -915,10 +995,10 @@ async function handleUserFormSubmit(e) {
 async function updateUserStatus(userEmail, isEnabled) {
   try {
     const toggle = document.querySelector(`.user-toggle[data-user-email="${userEmail}"]`);
-    
+
     // Immediately show loading state on the toggle
     toggle.disabled = true;
-    
+
     const response = await fetch('/api/users', {
       method: 'PATCH',
       headers: {
@@ -932,16 +1012,16 @@ async function updateUserStatus(userEmail, isEnabled) {
     });
 
     if (response.ok) {
-      showMessage(`User ${isEnabled ? 'enabled' : 'disabled'} successfully!`, 'success');
+      showToast(`User ${isEnabled ? 'enabled' : 'disabled'} successfully!`, 'success');
       // Don't revert the toggle - it should stay in the new position
     } else {
       const error = await response.text();
-      showMessage(error || 'Failed to update user status.', 'error');
+      showToast(error || 'Failed to update user status.', 'error');
       // Revert toggle on error
       toggle.checked = !isEnabled;
     }
   } catch (error) {
-    showMessage('An error occurred. Please try again.', 'error');
+    showToast('An error occurred. Please try again.', 'error');
     console.error('Error updating user status:', error);
     // Revert toggle on error
     const toggle = document.querySelector(`.user-toggle[data-user-email="${userEmail}"]`);
@@ -979,10 +1059,10 @@ async function loadUsers() {
       const users = await res.json();
       renderUsersTable(users, tableBody);
     } else if (res.status === 401) {
-      showMessage('Session expired. Please log in again.', 'error');
+      showToast('Session expired. Please log in again.', 'error');
       setTimeout(() => window.location.href = '/', 2000);
     } else if (res.status === 403) {
-      showMessage('You do not have permission to view users.', 'error');
+      showToast('You do not have permission to view users.', 'error');
       tableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 2rem;">Access denied</td></tr>';
     } else {
       throw new Error('Failed to load users');
@@ -1041,10 +1121,18 @@ function renderUsersTable(users, tableBody) {
 // Update the attachUserTableListeners function
 function attachUserTableListeners() {
   // Edit buttons
+  console.log('[DEBUG] attachUserTableListeners called');
   document.querySelectorAll('.edit-btn[data-user]').forEach(btn => {
+    console.log('[DEBUG] Attaching click to edit-btn:', btn);
     btn.addEventListener('click', () => {
-      const userData = JSON.parse(btn.dataset.user.replace(/&#39;/g, "'"));
-      showUserModal(userData);
+      try {
+        console.log('[DEBUG] Edit button clicked:', btn.dataset.user);
+        const userData = JSON.parse(btn.dataset.user.replace(/&#39;/g, "'"));
+        console.log('[DEBUG] Parsed userData:', userData);
+        showUserModal(userData);
+      } catch (err) {
+        console.error('[DEBUG] Error in edit button click handler:', err);
+      }
     });
   });
 
@@ -1073,15 +1161,331 @@ async function deleteUser(userEmail) {
     });
 
     if (response.ok) {
-      showMessage('User deleted successfully!', 'success');
+      showToast('User deleted successfully!', 'success');
       loadUsers(); // Refresh the table
     } else {
       const error = await response.text();
-      showMessage(error || 'Failed to delete user.', 'error');
+      showToast(error || 'Failed to delete user.', 'error');
     }
   } catch (error) {
-    showMessage('An error occurred. Please try again.', 'error');
+    showToast('An error occurred. Please try again.', 'error');
     console.error('Error deleting user:', error);
+  }
+}
+
+// Initialize domain modal
+function initDomainModal() {
+  const domainModal = document.getElementById('domainModal');
+  const domainForm = document.getElementById('domainForm');
+  const addDomainBtn = document.getElementById('addDomainBtn');
+  const closeDomainModalBtn = document.querySelector('#domainModal .close-btn');
+  const cancelDomainModalBtn = document.querySelector('#domainModal .cancel-btn');
+
+  if (addDomainBtn) {
+    addDomainBtn.addEventListener('click', () => {
+      showDomainModal('create');
+    });
+  }
+
+  if (closeDomainModalBtn) {
+    closeDomainModalBtn.addEventListener('click', hideDomainModal);
+  }
+
+  if (cancelDomainModalBtn) {
+    cancelDomainModalBtn.addEventListener('click', hideDomainModal);
+  }
+
+  if (domainModal) {
+    domainModal.addEventListener('click', (event) => {
+      if (event.target === domainModal) {
+        hideDomainModal();
+      }
+    });
+  }
+
+  if (domainForm) {
+    domainForm.addEventListener('submit', handleDomainFormSubmit);
+    // Clear error message on input change
+    document.getElementById('domainName').addEventListener('input', () => {
+      document.getElementById('domainNameError').textContent = '';
+    });
+  }
+}
+// Initialize domain delete modal
+function initDomainDeleteModal() {
+  const deleteDomainModal = document.getElementById('deleteDomainModal');
+  const closeDeleteModalBtn = document.querySelector('#deleteDomainModal .close-btn');
+  const cancelDeleteBtn = document.querySelector('#deleteDomainModal .cancel-btn');
+  const confirmDeleteBtn = document.getElementById('confirmDeleteDomainBtn');
+
+  if (closeDeleteModalBtn) {
+    closeDeleteModalBtn.addEventListener('click', hideDomainDeleteModal);
+  }
+
+  if (cancelDeleteBtn) {
+    cancelDeleteBtn.addEventListener('click', hideDomainDeleteModal);
+  }
+
+  if (deleteDomainModal) {
+    deleteDomainModal.addEventListener('click', (event) => {
+      if (event.target === deleteDomainModal) {
+        hideDomainDeleteModal();
+      }
+    });
+  }
+
+  if (confirmDeleteBtn) {
+    confirmDeleteBtn.addEventListener('click', async () => {
+      const domainId = confirmDeleteBtn.dataset.domainId;
+      hideDomainDeleteModal();
+      await deleteDomain(domainId);
+    });
+  }
+}
+
+// Show domain modal
+function showDomainModal(mode = 'create', domainData = null) {
+  const domainModal = document.getElementById('domainModal');
+  const domainForm = document.getElementById('domainForm');
+  const modalTitle = document.getElementById('modalTitle');
+  const domainNameError = document.getElementById('domainNameError');
+
+  if (!domainModal || !domainForm) return;
+
+  domainForm.reset();
+  domainForm.dataset.mode = mode;
+  domainNameError.textContent = ''; // Clear any previous error message
+
+  if (mode === 'create') {
+    modalTitle.textContent = 'Add New Domain';
+    document.getElementById('domain-id').value = '';
+  } else if (mode === 'edit' && domainData) {
+    modalTitle.textContent = 'Edit Domain';
+    populateDomainForm(domainData);
+  }
+
+  domainModal.style.display = 'block';
+}
+
+// Hide domain modal
+function hideDomainModal() {
+  const domainModal = document.getElementById('domainModal');
+  if (domainModal) {
+    domainModal.style.display = 'none';
+  }
+}
+
+// Show domain delete modal
+function showDomainDeleteModal(domainId, domainName) {
+  const deleteDomainModal = document.getElementById('deleteDomainModal');
+  const domainToDelete = document.getElementById('domainToDelete');
+  const confirmDeleteBtn = document.getElementById('confirmDeleteDomainBtn');
+
+  if (!deleteDomainModal || !domainToDelete || !confirmDeleteBtn) return;
+
+  domainToDelete.textContent = domainName;
+  confirmDeleteBtn.dataset.domainId = domainId;
+  deleteDomainModal.style.display = 'block';
+}
+
+// Hide domain delete modal
+function hideDomainDeleteModal() {
+  const deleteDomainModal = document.getElementById('deleteDomainModal');
+  if (deleteDomainModal) {
+    deleteDomainModal.style.display = 'none';
+  }
+}
+
+// Populate domain form
+function populateDomainForm(domainData) {
+  document.getElementById('domain-id').value = domainData.id || '';
+  document.getElementById('domainName').value = domainData.domain || '';
+  document.getElementById('domainStatus').checked = domainData.enabled === 1 || domainData.enabled === true;
+}
+
+// Handle domain form submission
+async function handleDomainFormSubmit(e) {
+  e.preventDefault();
+
+  const form = e.target;
+  const domainNameInput = document.getElementById('domainName');
+  const domainNameError = document.getElementById('domainNameError');
+  const domain = domainNameInput.value.trim();
+
+  // Validate domain format
+  if (!isValidDomain(domain)) {
+    domainNameError.textContent = 'Please enter a valid domain name (e.g., example.com)';
+    return;
+  }
+
+  domainNameError.textContent = ''; // Clear error message
+
+  const data = { domain: domain };
+  const url = '/api/domains';
+  const method = 'POST'; // Simplified to only 'create'
+
+  const submitBtn = form.querySelector('.save-btn');
+  const originalText = submitBtn.textContent;
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Saving...';
+
+  try {
+    const response = await fetch(url, {
+      method: method,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': window.CSRF_TOKEN
+      },
+      body: JSON.stringify(data)
+    });
+
+    if (response.ok) {
+      showToast('Domain saved successfully!', 'success');
+      hideDomainModal();
+      loadDomains();
+    } else {
+      const error = await response.text();
+      showToast(error || 'Failed to save domain.', 'error');
+    }
+  } catch (error) {
+    showToast('An error occurred. Please try again.', 'error');
+    console.error('Error saving domain:', error);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalText;
+  }
+}
+
+// Domain validation function
+function isValidDomain(domain) {
+  const domainRegex = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z]{2,})+$/;
+  return domainRegex.test(domain);
+}
+
+// Load domains
+async function loadDomains() {
+  const tableBody = document.getElementById('domainsTableBody');
+  if (!tableBody) return;
+
+  tableBody.innerHTML = '<tr><td colspan="2" style="text-align: center; padding: 2rem;"><div class="loading"></div>Loading domains...</td></tr>';
+
+  try {
+    const response = await fetch('/api/domains', {
+      headers: { 'X-CSRF-Token': window.CSRF_TOKEN }
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const domains = await response.json();
+
+    if (domains.length === 0) {
+      tableBody.innerHTML = '<tr><td colspan="2" style="text-align: center; padding: 2rem;">No domains found. Add your first domain to restrict user registration.</td></tr>';
+      return;
+    }
+
+    tableBody.innerHTML = domains.map(domain => `
+  <tr data-domain-id="${domain.id}">
+    <td>${escapeHtml(domain.domain || 'N/A')}</td>
+    <td>
+      <label class="toggle-switch">
+        <input type="checkbox" class="domain-toggle" data-domain-id="${domain.id}" ${domain.enabled ? 'checked' : ''}>
+        <span class="slider"></span>
+      </label>
+    </td>
+    <td class="action-buttons">
+      <button class="delete-btn" data-domain-id="${domain.id}" data-domain-name="${domain.domain}">
+        <i class="material-icons">delete</i>
+      </button>
+    </td>
+  </tr>
+`).join('');
+
+    attachDomainsTableListeners();
+  } catch (error) {
+    console.error('Failed to load domains:', error);
+    tableBody.innerHTML = '<tr><td colspan="2" style="text-align: center; color: #ef4444; padding: 2rem;">Failed to load domains. Please try again.</td></tr>';
+  }
+}
+
+// Attach domain table listeners
+function attachDomainsTableListeners() {
+  // Delete buttons
+  document.querySelectorAll('.delete-btn[data-domain-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const domainId = btn.dataset.domainId;
+      const domainName = btn.dataset.domainName;
+      showDomainDeleteModal(domainId, domainName);
+    });
+  });
+
+  // Toggle switches
+  document.querySelectorAll('.domain-toggle[data-domain-id]').forEach(toggle => {
+    toggle.addEventListener('change', (e) => {
+      const domainId = e.target.dataset.domainId;
+      const isEnabled = e.target.checked;
+      toggleDomainStatus(domainId, isEnabled);
+    });
+  });
+}
+
+// Toggle domain status
+async function toggleDomainStatus(domainId, isEnabled) {
+  try {
+    const response = await fetch(`/api/domains/${domainId}`, {
+      method: 'PATCH', // Using PATCH for partial updates
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': window.CSRF_TOKEN
+      },
+      body: JSON.stringify({ enabled: isEnabled })
+    });
+
+    if (response.ok) {
+      showToast(`Domain status ${isEnabled ? 'enabled' : 'disabled'} successfully!`, 'success');
+    } else {
+      const error = await response.text();
+      showToast(error || 'Failed to update domain status.', 'error');
+      // Revert the toggle state on failure
+      const toggle = document.querySelector(`.domain-toggle[data-domain-id="${domainId}"]`);
+      if (toggle) {
+        toggle.checked = !isEnabled;
+      }
+    }
+  } catch (error) {
+    showToast('An error occurred. Please try again.', 'error');
+    console.error('Error toggling domain status:', error);
+    // Revert the toggle state on error
+    const toggle = document.querySelector(`.domain-toggle[data-domain-id="${domainId}"]`);
+    if (toggle) {
+      toggle.checked = !isEnabled;
+    }
+  }
+}
+
+// Delete domain
+async function deleteDomain(domainId) {
+  try {
+    const response = await fetch(`/api/domains/${domainId}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': window.CSRF_TOKEN
+      }
+    });
+
+    if (response.ok) {
+      showToast('Domain deleted successfully!', 'success');
+      loadDomains();
+    } else {
+      const error = await response.text();
+      showToast(error || 'Failed to delete domain.', 'error');
+    }
+  } catch (error) {
+    showToast('An error occurred. Please try again.', 'error');
+    console.error('Error deleting domain:', error);
   }
 }
 
@@ -1113,8 +1517,11 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSiteAndInterfaceOptions();
   initUserModal();
   initDdnsModal();
+  initDdnsDeleteModal();
   initConfirmationModal();
   loadUsers();
+  initDomainModal();
+  initDomainDeleteModal();
   setupDropdown("ddns-site", "site-options", addNewSite);
   setupDropdown("ddns-interface", "interface-options", addNewInterface);
   const urlParams = new URLSearchParams(window.location.search);

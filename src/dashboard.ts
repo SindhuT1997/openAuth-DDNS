@@ -47,6 +47,9 @@ export function renderDashboard(email: string, role: string, csrfToken: string):
                     </button>
                   </div>
                 </details>
+                <button id="domainSettingsBtn" class="nav-btn nested-btn">
+                  <span class="icon"><i class="material-icons">domain_add</i></span> Domain Settings
+                </button>
               </div>
             </details>
             ` : ""}
@@ -186,8 +189,94 @@ export function renderDashboard(email: string, role: string, csrfToken: string):
                 </form>
             </div>
         </div>
-        ` : ''}
 
+         <!-- Delete Confirmation Modal -->
+          <div id="deleteDDNSModal" class="modal" style="display: none;">
+            <div class="modal-content">
+              <div class="modal-header">
+                  <span class="close-btn">&times;</span>
+                  <h2>Confirm Deletion</h2>
+              </div>
+              <div class="modal-body">
+                  <p>Are you sure you want to delete the DDNS Entry <strong id="ddnsToDelete"></strong>?</p>
+              </div>
+              
+              <div class="modal-footer">
+                <button type="button" class="btn cancel-btn">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteDDNSBtn">Delete DDNS Entry</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+        ${safeRole === "admin" || safeRole === "super_user" ? `
+        <div id="domainSettingsView" class="view">
+          <div class="view-domain-header">
+            <h1>Domain Settings</h1>
+            <button id="addDomainBtn" class="primary-btn">
+              <i class="material-icons">add</i> Add Domain
+            </button>
+          </div>
+          
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Domain</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="domainsTableBody">
+                <tr><td colspan="4" style="text-align: center; padding: 2rem;">Loading domains...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        ` : ''}
+        ${safeRole === "admin" || safeRole === "super_user" ? `
+          <!-- Add/Edit Domain Modal -->
+          <div id="domainModal" class="modal" style="display: none;">
+            <div class="modal-content">
+              <span class="close-btn">&times;</span>
+              <h2 id="modalTitle">Add New Domain</h2>
+              <form id="domainForm" class="domain-form">
+                <input type="hidden" name="csrfToken" value="${csrfToken}" />
+                <input type="hidden" id="domain-id" name="id" />
+                
+                <div class="form-grid">
+                  <div class="form-field full-width">
+                    <label for="domainName">Domain Name</label>
+                    <input type="text" id="domainName"  placeholder="example.com" required>
+                    <p class="form-error-msg" id="domainNameError"></p>
+                  </div>
+                </div>
+                
+                <div class="button-container">
+                  <button type="submit" class="save-btn">Save</button>
+                  <button type="button" class="cancel-btn">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Delete Confirmation Modal -->
+          <div id="deleteDomainModal" class="modal" style="display: none;">
+            <div class="modal-content">
+              <div class="modal-header">
+                  <span class="close-btn">&times;</span>
+                  <h2>Confirm Deletion</h2>
+              </div>
+              <div class="modal-body">
+                  <p>Are you sure you want to delete the domain <strong id="domainToDelete">example.com</strong>?</p>
+              </div>
+              
+              <div class="modal-footer">
+                <button type="button" class="btn cancel-btn">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteDomainBtn">Delete Domain</button>
+              </div>
+            </div>
+          </div>
+          ` : ''}
           ${safeRole === "admin" || safeRole === "super_user" ? `
           <div id="userFormModal" class="modal" style="display: none;">
               <div class="modal-content">
@@ -228,7 +317,7 @@ export function renderDashboard(email: string, role: string, csrfToken: string):
                 <div id="confirmationModal" class="modal confirmation-modal">
                     <div class="modal-content">
                         <div class="modal-header">
-                        <span class="close-btn">&times;</span>
+                            <span class="close-btn">&times;</span>
                             <h2>Confirm Deletion</h2>
                         </div>
                         <div class="modal-body">
@@ -265,7 +354,7 @@ export function renderDashboard(email: string, role: string, csrfToken: string):
           </div>
           ` : ''}
         </main>
-        <script src="dashboard.js"></script>
+        <script type="module" src="dashboard.js"></script>
       
         <script>
   // Initialize the application after all scripts are loaded
