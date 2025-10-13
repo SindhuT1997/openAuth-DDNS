@@ -1,15 +1,15 @@
-name = "raji-oauth"
+name = "openauth-ddns"
 main = "src/index.ts"
 compatibility_date = "2024-08-01"
 
 [[kv_namespaces]]
 binding = "AUTH_STORAGE"
-id = "5b15712263ad427fa9abad6be0a41f83"
+id = "5d293a4b6d4a4139856d40c0546fcc90"
 
 [[d1_databases]]
 binding = "AUTH_DB"
-database_name = "raji-tax"
-database_id = "f87f8d28-fb29-4a53-b617-eade645f82a9"
+database_name = "openauth-ddns-db"
+database_id = "1f348f13-b553-49d1-8587-5a2ba5a7c481"
 
 [site]
 bucket = "./public"

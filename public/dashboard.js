@@ -194,7 +194,61 @@ function initDdnsModal() {
   if (ddnsForm) {
     ddnsForm.addEventListener('submit', handleDdnsFormSubmit);
   }
+ // Initialize Generate URL feature
+  initGenerateUrlFeature();
+}
+function initGenerateUrlFeature() {
+  const generateBtn = document.getElementById('generateUrlBtn');
+  const generatedUrlContainer = document.getElementById('generatedUrlContainer');
+  const generatedUrlInput = document.getElementById('generatedUrl');
+  const copyBtn = document.getElementById('copyUrlBtn');
 
+  if (!generateBtn) return;
+
+  // Ensure buttons don't act as form submits
+  try { generateBtn.type = 'button'; } catch(e){}
+  if (copyBtn) try { copyBtn.type = 'button'; } catch(e){}
+
+  // Hide generated URL container by default
+  if (generatedUrlContainer && !generatedUrlContainer.classList.contains('hidden')) {
+    generatedUrlContainer.classList.add('hidden');
+  }
+
+  generateBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    const domain = document.getElementById('ddns-domain').value.trim();
+    const username = document.getElementById('ddns-username').value.trim();
+    const password = document.getElementById('ddns-password').value.trim();
+
+    if (!domain || !username || !password) {
+      showToast('Please fill in Domain, Username, and Password fields before generating URL.', 'error');
+      return;
+    }
+
+    // Generate URL based on DDNS values
+    // const baseUrl = 'https://ddns-service.sindhu29696.workers.dev/';
+    const baseUrl = `${window.location.origin}/ddns`;
+    const ipPlaceholder = '[IP]';
+    const generatedUrl = `${baseUrl}?ip=${ipPlaceholder}&domain=${encodeURIComponent(domain)}&user=${encodeURIComponent(username)}&pass=${encodeURIComponent(password)}`;
+
+    generatedUrlInput.value = generatedUrl;
+    generatedUrlContainer.classList.remove('hidden');
+  });
+
+  // Copy URL to clipboard
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const url = generatedUrlInput.value;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Copied to clipboard!', 'success');
+      } catch (err) {
+        console.error('Copy failed:', err);
+        showToast('Failed to copy URL.', 'error');
+      }
+    });
+  }
 }
 async function loadSiteAndInterfaceOptions() {
   try {
@@ -267,6 +321,8 @@ function showDdnsModal(mode = 'create', entryData = null) {
   const ddnsFormModal = document.getElementById('ddnsFormModal');
   const ddnsForm = document.getElementById('ddnsUserForm');
   const formTitle = document.getElementById('ddnsFormTitle');
+  const generateBtn = document.getElementById('generateUrlBtn');
+  const generatedUrlContainer = document.getElementById('generatedUrlContainer');
 
   if (!ddnsFormModal || !ddnsForm) return;
 
@@ -279,9 +335,15 @@ function showDdnsModal(mode = 'create', entryData = null) {
     if (document.getElementById('ddns-entry-id')) {
       document.getElementById('ddns-entry-id').value = '';
     }
+    // hide generate button in create mode
+    if (generateBtn) generateBtn.style.display = 'none';
+    if (generatedUrlContainer) generatedUrlContainer.classList.add('hidden');
   } else if (mode === 'edit' && entryData) {
     formTitle.textContent = 'Edit DDNS Entry';
     populateDdnsForm(entryData);
+    // show generate button in edit mode
+    if (generateBtn) generateBtn.style.display = '';
+    if (generatedUrlContainer) generatedUrlContainer.classList.add('hidden');
   }
   // Load latest site & interface options
   loadSiteAndInterfaceOptions();
@@ -308,6 +370,11 @@ function populateDdnsForm(entryData) {
   document.getElementById('ddns-cf-zone-id').value = entryData.cf_zone_id || '';
   document.getElementById('ddns-update-interval').value = entryData.update_interval || 15;
   document.getElementById('ddns-enabled').checked = entryData.enabled !== 0; // Check if enabled is not 0
+  // Always hide generated URL when populating or opening form
+  const generatedUrlContainer = document.getElementById('generatedUrlContainer');
+  const generatedUrlInput = document.getElementById('generatedUrl');
+  if (generatedUrlInput) generatedUrlInput.value = '';
+  if (generatedUrlContainer) generatedUrlContainer.classList.add('hidden');
 }
 
 async function handleDdnsFormSubmit(e) {

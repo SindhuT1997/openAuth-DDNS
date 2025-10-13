@@ -3,6 +3,6 @@ CREATE TABLE IF NOT EXISTS user (
     id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
     email TEXT UNIQUE NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    enabled INTEGER DEFAULT 1
+    enabled INTEGER DEFAULT 1,
     role TEXT NOT NULL DEFAULT 'restricted_user'
 );

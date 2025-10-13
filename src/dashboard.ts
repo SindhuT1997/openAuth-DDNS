@@ -183,8 +183,20 @@ export function renderDashboard(email: string, role: string, csrfToken: string):
                         </div>
                     </div>
                     <div class="button-container">
+                        <button type="button" id="generateUrlBtn" class="generate-url-btn">Generate URL</button>
                         <button type="submit" class="save-btn">Save DDNS Entry</button>
                         <button type="button" class="cancel-btn">Cancel</button>
+                    </div>
+
+                    <!-- URL Display Section -->
+                    <div id="generatedUrlContainer" class="generated-url-container hidden">
+                      <label>Generated URL:</label>
+                      <div class="url-display">
+                        <input type="text" id="generatedUrl" readonly />
+                        <button type="button" id="copyUrlBtn" class="copy-btn" title="Copy URL">
+                          <i class="material-icons">content_copy</i>
+                        </button>
+                      </div>
                     </div>
                 </form>
             </div>

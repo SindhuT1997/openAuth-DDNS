@@ -1584,3 +1584,41 @@ datalist {
   font-size: 0.875rem; /* Adjust font size for better readability */
   margin-top: 0.25rem;
 }
+.generate-url-btn{
+  padding: 0.6rem 1.2rem;
+  background: #a78bfa;
+  color: #1a1a2e;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(167, 139, 250, 0.2);
+}
+.generate-url-btn:hover {
+  background: #9275d2;
+  transform: translateY(-2px);
+}
+.generated-url-container {
+  margin-top: 1rem;
+}
+
+.generated-url-container.hidden {
+  display: none;
+}
+
+.url-display {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.url-display input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f8f8f8;
+  font-size: 0.9rem;
+}

@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "compatibility_date": "2025-04-01",
   "main": "src/index.ts",
-  "name": "rajitax-openauth",
+  "name": "openauth-ddns",
 //   "site": {
 //     "bucket": "./public"
 //   },
@@ -10,14 +10,14 @@
   "kv_namespaces": [
     {
       "binding": "AUTH_STORAGE",
-      "id": "5b15712263ad427fa9abad6be0a41f83"
+      "id": "5d293a4b6d4a4139856d40c0546fcc90"
     }
   ],
   "d1_databases": [
     {
       "binding": "AUTH_DB",
-      "database_name": "raji-tax",
-      "database_id": "f87f8d28-fb29-4a53-b617-eade645f82a9"
+      "database_name": "openauth-ddns-db",
+      "database_id": "1f348f13-b553-49d1-8587-5a2ba5a7c481"
     }
   ],
   "observability": {

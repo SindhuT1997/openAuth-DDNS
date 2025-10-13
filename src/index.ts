@@ -58,7 +58,7 @@ export default {
     //   return handleStatic(request, env);
     // }
 
-    
+
     // Route other API and UI endpoints
     switch (url.pathname) {
       case "/":
@@ -80,11 +80,16 @@ export default {
         if (request.method === "POST") return handlePostDdnsUsers(request, env);
         break;
       case "/api/ddns-entries":
+        const id = url.pathname.split("/").pop();
         if (request.method === "GET") return handleGetDdnsEntries(request, env);
-        if (request.method === "DELETE") return handleDeleteDdnsEntry(request, env);
         break;
-      case "/api/ddns-entry":
-        if (request.method === "GET") return handleDdnsEntry(request, env);
+      case "/api/ddns-sites":
+        if (request.method === "GET") return handleGetSites(request, env);
+        if (request.method === "POST") return handleAddSite(request, env);
+        break;
+      case "/api/ddns-interfaces":
+        if (request.method === "GET") return handleGetInterfaces(request, env);
+        if (request.method === "POST") return handleAddInterface(request, env);
         break;
       case "/logout":
         if (request.method === "POST") return handleLogout();
@@ -105,7 +110,6 @@ export default {
           return handleDeleteDomain(request, env, domainId);
       }
     }
-    console.log("Incoming path:", url.pathname);
     if (url.pathname.startsWith("/api/ddns-entries/") && request.method === "PUT") {
       const id = url.pathname.split("/").pop();
       if (id) {
@@ -119,20 +123,20 @@ export default {
       }
     }
     // --- DDNS Sites ---
-    if (url.pathname === "/api/ddns-sites" && request.method === "GET") {
-      return handleGetSites(request, env);
-    }
-    if (url.pathname === "/api/ddns-sites" && request.method === "POST") {
-      return handleAddSite(request, env);
-    }
+    // if (url.pathname === "/api/ddns-sites" && request.method === "GET") {
+    //   return handleGetSites(request, env);
+    // }
+    // if (url.pathname === "/api/ddns-sites" && request.method === "POST") {
+    //   return handleAddSite(request, env);
+    // }
 
     // --- DDNS Interfaces ---
-    if (url.pathname === "/api/ddns-interfaces" && request.method === "GET") {
-      return handleGetInterfaces(request, env);
-    }
-    if (url.pathname === "/api/ddns-interfaces" && request.method === "POST") {
-      return handleAddInterface(request, env);
-    }
+    // if (url.pathname === "/api/ddns-interfaces" && request.method === "GET") {
+    //   return handleGetInterfaces(request, env);
+    // }
+    // if (url.pathname === "/api/ddns-interfaces" && request.method === "POST") {
+    //   return handleAddInterface(request, env);
+    // }
 
 
     // Default OAuth and login routes handled by OpenAuthJS
@@ -160,30 +164,30 @@ export default {
               return undefined;
             },
             sendCode: async (email, code) => {
-                // console.log("email id for domain checkup", email);
-                // const allowed = await isAllowedDomain(env, email);
-                // if (!allowed) return "This domain is not allowed for registration";
-                // Validate domain before sending code
-                const allowed = await isAllowedDomain(env, email);
-                if (!allowed) {
-                  toast.error(error.message,"This domain is not allowed for registration");
-                }
-                console.log("your code is", email, ":", code);
-                const apiKey = env.BREVO_API_KEY;
-                const fromEmail = "donotreply@kangeyalabs.com";
+              // console.log("email id for domain checkup", email);
+              // const allowed = await isAllowedDomain(env, email);
+              // if (!allowed) return "This domain is not allowed for registration";
+              // Validate domain before sending code
+              const allowed = await isAllowedDomain(env, email);
+              // if (!allowed) {
+              //   toast.error(error.message, "This domain is not allowed for registration");
+              // }
+              console.log("your code is", email, ":", code);
+              const apiKey = env.BREVO_API_KEY;
+              const fromEmail = "donotreply@kangeyalabs.com";
 
-                const subject = "Your Verification Code";
-                const htmlContent = `<p>Hello,</p><p>Your verification code is: <strong>${code}</strong></p>`;
-                const textContent = `Your verification code is: ${code}`;
+              const subject = "Your Verification Code";
+              const htmlContent = `<p>Hello,</p><p>Your verification code is: <strong>${code}</strong></p>`;
+              const textContent = `Your verification code is: ${code}`;
 
-                try {
-                  const result = await sendBrevoEmail(apiKey, fromEmail, email, subject, htmlContent, textContent);
-                  console.log("Brevo send result:", result);
-                } catch (err) {
-                  console.error("Failed to send email:", err);
-                  throw err;
-                }
-             
+              try {
+                const result = await sendBrevoEmail(apiKey, fromEmail, email, subject, htmlContent, textContent);
+                console.log("Brevo send result:", result);
+              } catch (err) {
+                console.error("Failed to send email:", err);
+                throw err;
+              }
+
             },
             copy: {
               input_code: "Code (check Worker logs)",
@@ -192,7 +196,7 @@ export default {
         ),
       },
       theme: {
-        title: "RajiTax",
+        title: "Open Auth DDNS",
         background: "#1a1a2e",
         primary: "#8648ccff",
         favicon: "https://workers.cloudflare.com//favicon.ico",
