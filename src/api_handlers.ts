@@ -238,11 +238,11 @@ export async function handleGetDdnsEntries(request: Request, env: Env): Promise<
     return new Response("Error fetching entries", { status: 500 });
   }
 }
-export async function verifyPassword(password: string, hashedPassword: string): Promise<boolean> {
+export async function verifyPassword(password: string, storedPassword: string): Promise<boolean> {
   // A real implementation would verify the password against the hash.
   // For now, this is a placeholder.
   console.warn("Using placeholder for verifyPassword. Implement a secure verification algorithm.");
-  return `hashed_${password}` === hashedPassword;
+  return password === storedPassword;
 }
 export async function handleDdnsEntry(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -366,10 +366,7 @@ export async function handlePutDdnsEntry(
     if (iface) { updates.push("interface = ?"); values.push(iface); }
     if (cf_token) { updates.push("cf_token = ?"); values.push(cf_token); }
     if (cf_zone_id) { updates.push("cf_zone_id = ?"); values.push(cf_zone_id); }
-    if (password) {
-      const hashedPassword = await hashPassword(password);
-      updates.push("password = ?");
-      values.push(hashedPassword);
+    if (password) { updates.push("password = ?"); values.push(password);
     }
     // Add new fields to the update list
     if (updateInterval !== undefined) {
@@ -423,11 +420,11 @@ export async function handlePostDdnsUsers(request: Request, env: Env): Promise<R
       return new Response("Missing required fields", { status: 400 });
     }
 
-    const hashedPassword = await hashPassword(password);
+    // const hashedPassword = await hashPassword(password);
 
     await env.AUTH_DB.prepare(
       `INSERT INTO ddns_users (username, password, domain, site, interface, cf_token, cf_zone_id, update_interval, enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(username, hashedPassword, domain, site, iface, cf_token, cf_zone_id, update_interval, enabled ? 1 : 0).run();
+    ).bind(username, password, domain, site, iface, cf_token, cf_zone_id, update_interval, enabled ? 1 : 0).run();
 
     return new Response("DDNS user created successfully", { status: 201 });
   } catch (error) {

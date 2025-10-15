@@ -197,6 +197,17 @@ function initDdnsModal() {
  // Initialize Generate URL feature
   initGenerateUrlFeature();
 }
+
+// async function hashPassword(password) {
+//   const encoder = new TextEncoder();
+//   const data = encoder.encode(password);
+//   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+//   // Convert ArrayBuffer to hex string
+//   const hashArray = Array.from(new Uint8Array(hashBuffer));
+//   const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+//   return hashHex;
+// }
+
 function initGenerateUrlFeature() {
   const generateBtn = document.getElementById('generateUrlBtn');
   const generatedUrlContainer = document.getElementById('generatedUrlContainer');
@@ -225,13 +236,17 @@ function initGenerateUrlFeature() {
       return;
     }
 
+     // Hash the password
+    // const hashedPassword = await hashPassword(password);
     // Generate URL based on DDNS values
     // const baseUrl = 'https://ddns-service.sindhu29696.workers.dev/';
     const baseUrl = `${window.location.origin}/ddns`;
     const ipPlaceholder = '[IP]';
-    const generatedUrl = `${baseUrl}?ip=${ipPlaceholder}&domain=${encodeURIComponent(domain)}&user=${encodeURIComponent(username)}&pass=${encodeURIComponent(password)}`;
+    const encodedPass = encodeURIComponent(password);
+    const generatedUrl = `${baseUrl}?ip=${ipPlaceholder}&domain=${encodeURIComponent(domain)}&user=${encodeURIComponent(username)}&pass=${encodedPass}`;
 
-    generatedUrlInput.value = generatedUrl;
+    // generatedUrlInput.value = generatedUrl;
+    generatedUrlInput.value = decodeURIComponent(generatedUrl);
     generatedUrlContainer.classList.remove('hidden');
   });
 
